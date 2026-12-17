@@ -3,7 +3,7 @@ import os
 import json
 import shutil
 import joblib
-import gradio as gr
+import streamlit as st
 import pandas as pd
 import numpy as np
 import matplotlib.pyplot as plt
@@ -32,22 +32,22 @@ from sklearn.metrics import (
 # 1. PROJECT CONFIGURATION
 # =====================================================
 
+st.set_page_config(
+    page_title="EduPredict AI",
+    page_icon="🎓",
+    layout="wide"
+)
+
 DATASET_PATH = "student_performance.csv"
 
 MODEL_DIR = "models"
 RESULT_DIR = "results"
 
-MODEL_PATH = os.path.join(
-    MODEL_DIR, "best_model.pkl"
-)
-
-INFO_PATH = os.path.join(
-    MODEL_DIR, "model_info.json"
-)
+MODEL_PATH = os.path.join(MODEL_DIR, "best_model.pkl")
+INFO_PATH = os.path.join(MODEL_DIR, "model_info.json")
 
 os.makedirs(MODEL_DIR, exist_ok=True)
 os.makedirs(RESULT_DIR, exist_ok=True)
-
 
 FEATURES = [
     "Previous_Scores",
@@ -66,9 +66,7 @@ NUMERIC_FEATURES = [
     "Sleep_Hours"
 ]
 
-CATEGORICAL_FEATURES = [
-    "Motivation_Level"
-]
+CATEGORICAL_FEATURES = ["Motivation_Level"]
 
 REQUIRED_COLUMNS = FEATURES + ["Exam_Score"]
 
@@ -76,14 +74,85 @@ CLASSES = ["Low", "Medium", "High"]
 
 
 # =====================================================
-# 2. DATASET LOADING
+# 2. CUSTOM DESIGN
+# =====================================================
+
+st.markdown("""
+<style>
+
+.stApp {
+    background-color: #F1F5F9;
+}
+
+[data-testid="stSidebar"] {
+    background-color: #101D35;
+}
+
+[data-testid="stSidebar"] * {
+    color: white;
+}
+
+.main-header {
+    background: linear-gradient(
+        120deg,
+        #101D35,
+        #174B85,
+        #2563EB
+    );
+    padding: 30px;
+    border-radius: 18px;
+    color: white;
+    margin-bottom: 25px;
+}
+
+.main-header h1 {
+    color: white;
+    font-size: 30px;
+    font-weight: 800;
+}
+
+.main-header p {
+    color: #DBEAFE;
+    font-size: 15px;
+}
+
+.stat-card {
+    background: white;
+    padding: 22px;
+    border-radius: 14px;
+    border: 1px solid #E2E8F0;
+    margin-bottom: 10px;
+}
+
+.stat-card h4 {
+    color: #64748B;
+    font-size: 13px;
+    margin: 0;
+}
+
+.stat-card h2 {
+    color: #172554;
+    font-size: 25px;
+    margin-top: 8px;
+}
+
+.stButton button {
+    border-radius: 9px;
+    font-weight: 600;
+}
+
+</style>
+""", unsafe_allow_html=True)
+
+
+# =====================================================
+# 3. DATASET LOADING
 # =====================================================
 
 def load_dataset():
 
     if not os.path.exists(DATASET_PATH):
-
-        raise gr.Error(
+        raise FileNotFoundError(
             "Dataset not found! Add student_performance.csv "
             "to your project folder."
         )
@@ -96,8 +165,7 @@ def load_dataset():
     ]
 
     if missing_columns:
-
-        raise gr.Error(
+        raise ValueError(
             f"Missing dataset columns: {missing_columns}"
         )
 
@@ -117,50 +185,21 @@ def display_dataset(df):
     return result
 
 
-def dataset_summary(df):
-
-    return (
-        f"{len(df):,}",
-        f"{len(df.columns)}"
-    )
-
-
-# =====================================================
-# 3. DATASET VIEW
-# =====================================================
-
-def view_dataset():
-
-    df = load_dataset()
-
-    records, columns = dataset_summary(df)
-
-    return (
-        display_dataset(df),
-        records,
-        columns,
-        "Dataset loaded successfully."
-    )
-
-
-# =====================================================
-# 4. BACKUP DATASET
-# =====================================================
-
 def backup_dataset():
 
     backup_path = DATASET_PATH + ".backup"
 
     if not os.path.exists(backup_path):
+        shutil.copy2(DATASET_PATH, backup_path)
 
-        shutil.copy2(
-            DATASET_PATH,
-            backup_path
-        )
+
+def dataset_summary(df):
+
+    return len(df), len(df.columns)
 
 
 # =====================================================
-# 5. ADD NEW STUDENT RECORD
+# 4. ADD STUDENT RECORD
 # =====================================================
 
 def add_record(
@@ -175,40 +214,27 @@ def add_record(
 
     df = load_dataset()
 
-    values = [
-        previous_scores,
-        attendance,
-        hours_studied,
-        tutoring_sessions,
-        sleep_hours,
-        exam_score
-    ]
-
-    if any(value is None for value in values):
-        raise gr.Error("Please complete all student fields.")
-
     if not 50 <= previous_scores <= 100:
-        raise gr.Error("Previous scores must be 50-100.")
+        raise ValueError("Previous scores must be 50-100.")
 
     if not 60 <= attendance <= 100:
-        raise gr.Error("Attendance must be 60-100.")
+        raise ValueError("Attendance must be 60-100.")
 
     if not 1 <= hours_studied <= 44:
-        raise gr.Error("Study hours must be 1-44.")
+        raise ValueError("Study hours must be 1-44.")
 
     if not 0 <= tutoring_sessions <= 8:
-        raise gr.Error("Tutoring sessions must be 0-8.")
+        raise ValueError("Tutoring sessions must be 0-8.")
 
     if not 4 <= sleep_hours <= 10:
-        raise gr.Error("Sleep hours must be 4-10.")
+        raise ValueError("Sleep hours must be 4-10.")
 
     if not 0 <= exam_score <= 100:
-        raise gr.Error("Exam score must be 0-100.")
+        raise ValueError("Exam score must be 0-100.")
 
-    if motivation_level not in ["Low", "Medium", "High"]:
-        raise gr.Error("Select a valid motivation level.")
+    if motivation_level not in CLASSES:
+        raise ValueError("Select a valid motivation level.")
 
-    # Preserve other original CSV columns
     new_record = {
         column: np.nan
         for column in df.columns
@@ -226,78 +252,47 @@ def add_record(
 
     backup_dataset()
 
-    new_df = pd.DataFrame(
-        [new_record],
-        columns=df.columns
-    )
+    new_df = pd.DataFrame([new_record])
 
     updated_df = pd.concat(
         [df, new_df],
         ignore_index=True
     )
 
-    updated_df.to_csv(
-        DATASET_PATH,
-        index=False
-    )
+    updated_df.to_csv(DATASET_PATH, index=False)
 
-    records, columns = dataset_summary(updated_df)
-
-    return (
-        display_dataset(updated_df),
-        records,
-        columns,
-        "New student record added successfully!"
-    )
+    return updated_df
 
 
 # =====================================================
-# 6. REMOVE STUDENT RECORDS
+# 5. REMOVE STUDENT RECORDS
 # =====================================================
 
 def remove_records(record_ids):
 
     df = load_dataset()
 
-    if not record_ids or not record_ids.strip():
-
-        raise gr.Error(
-            "Enter Record IDs to remove."
-        )
+    if not record_ids.strip():
+        raise ValueError("Enter Record IDs to remove.")
 
     try:
-
         ids = [
             int(value.strip())
             for value in record_ids.split(",")
         ]
-
     except ValueError:
-
-        raise gr.Error(
+        raise ValueError(
             "Enter valid IDs separated by commas."
         )
 
     if len(ids) != len(set(ids)):
+        raise ValueError("Duplicate Record IDs are not allowed.")
 
-        raise gr.Error(
-            "Duplicate Record IDs are not allowed."
-        )
-
-    if any(
-        record_id < 1 or record_id > len(df)
-        for record_id in ids
-    ):
-
-        raise gr.Error(
-            "Invalid Record ID. Refresh the dataset and try again."
-        )
+    if any(record_id < 1 or record_id > len(df) for record_id in ids):
+        raise ValueError("Invalid Record ID. Refresh the dataset.")
 
     if len(df) - len(ids) < 10:
-
-        raise gr.Error(
-            "At least 10 records must remain."
-        )
+        raise ValueError("At least 10 records must remain.")
 
     backup_dataset()
 
@@ -307,23 +302,13 @@ def remove_records(record_ids):
         df.index[positions]
     ).reset_index(drop=True)
 
-    updated_df.to_csv(
-        DATASET_PATH,
-        index=False
-    )
+    updated_df.to_csv(DATASET_PATH, index=False)
 
-    records, columns = dataset_summary(updated_df)
-
-    return (
-        display_dataset(updated_df),
-        records,
-        columns,
-        f"Successfully removed {len(ids)} record(s)."
-    )
+    return updated_df
 
 
 # =====================================================
-# 7. CREATE PERFORMANCE CATEGORIES
+# 6. CREATE PERFORMANCE CATEGORIES
 # =====================================================
 
 def create_category(score):
@@ -339,7 +324,7 @@ def create_category(score):
 
 
 # =====================================================
-# 8. PREPARE DATASET
+# 7. PREPARE DATASET
 # =====================================================
 
 def prepare_data():
@@ -370,9 +355,7 @@ def prepare_data():
             errors="coerce"
         )
 
-    df = df.dropna(
-        subset=["Exam_Score"]
-    )
+    df = df.dropna(subset=["Exam_Score"])
 
     df = df[
         df["Exam_Score"].between(0, 100)
@@ -380,59 +363,39 @@ def prepare_data():
 
     df = df.drop_duplicates()
 
-    # Create target labels
-
     df["Performance_Category"] = (
         df["Exam_Score"].apply(create_category)
     )
 
     X = df[FEATURES]
-
     y = df["Performance_Category"]
 
     if y.nunique() != 3:
-
-        raise gr.Error(
+        raise ValueError(
             "Dataset must contain Low, Medium and High classes."
         )
 
     if y.value_counts().min() < 5:
-
-        raise gr.Error(
-            "Each performance category needs at least "
-            "5 records for reliable stratified splitting."
+        raise ValueError(
+            "Each category needs at least 5 records."
         )
 
     return X, y
 
 
 # =====================================================
-# 9. PREPROCESSING PIPELINE
+# 8. PREPROCESSING PIPELINE
 # =====================================================
 
 def create_preprocessor():
 
     numeric_pipeline = Pipeline([
-
-        (
-            "imputer",
-            SimpleImputer(strategy="median")
-        ),
-
-        (
-            "scaler",
-            StandardScaler()
-        )
-
+        ("imputer", SimpleImputer(strategy="median")),
+        ("scaler", StandardScaler())
     ])
 
     categorical_pipeline = Pipeline([
-
-        (
-            "imputer",
-            SimpleImputer(strategy="most_frequent")
-        ),
-
+        ("imputer", SimpleImputer(strategy="most_frequent")),
         (
             "encoder",
             OrdinalEncoder(
@@ -441,30 +404,18 @@ def create_preprocessor():
                 unknown_value=-1
             )
         )
-
     ])
 
     preprocessor = ColumnTransformer([
-
-        (
-            "numeric",
-            numeric_pipeline,
-            NUMERIC_FEATURES
-        ),
-
-        (
-            "categorical",
-            categorical_pipeline,
-            CATEGORICAL_FEATURES
-        )
-
+        ("numeric", numeric_pipeline, NUMERIC_FEATURES),
+        ("categorical", categorical_pipeline, CATEGORICAL_FEATURES)
     ])
 
     return preprocessor
 
 
 # =====================================================
-# 10. MODEL TRAINING AND EVALUATION
+# 9. TRAIN AND EVALUATE MODELS
 # =====================================================
 
 def evaluate_models():
@@ -472,14 +423,10 @@ def evaluate_models():
     X, y = prepare_data()
 
     X_train, X_test, y_train, y_test = train_test_split(
-
         X,
         y,
-
         test_size=0.20,
-
         random_state=42,
-
         stratify=y
     )
 
@@ -499,54 +446,32 @@ def evaluate_models():
             probability=True,
             random_state=42
         )
-
     }
 
     results = []
 
-    trained_models = {}
-
     best_f1 = -1
-
     best_model = None
-
     best_name = None
-
-    # Train all models
 
     for name, algorithm in algorithms.items():
 
         model = Pipeline([
-
-            (
-                "preprocessor",
-                create_preprocessor()
-            ),
-
-            (
-                "classifier",
-                algorithm
-            )
-
+            ("preprocessor", create_preprocessor()),
+            ("classifier", algorithm)
         ])
 
-        model.fit(
-            X_train,
-            y_train
-        )
+        model.fit(X_train, y_train)
 
         train_predictions = model.predict(X_train)
-
         test_predictions = model.predict(X_test)
 
         train_accuracy = accuracy_score(
-            y_train,
-            train_predictions
+            y_train, train_predictions
         )
 
         accuracy = accuracy_score(
-            y_test,
-            test_predictions
+            y_test, test_predictions
         )
 
         precision = precision_score(
@@ -571,87 +496,46 @@ def evaluate_models():
         )
 
         results.append({
-
             "Algorithm": name,
-
-            "Training Accuracy": round(
-                train_accuracy, 4
-            ),
-
-            "Accuracy": round(
-                accuracy, 4
-            ),
-
-            "Precision": round(
-                precision, 4
-            ),
-
-            "Recall": round(
-                recall, 4
-            ),
-
-            "F1-Score": round(
-                f1, 4
-            )
-
+            "Training Accuracy": round(train_accuracy, 4),
+            "Accuracy": round(accuracy, 4),
+            "Precision": round(precision, 4),
+            "Recall": round(recall, 4),
+            "F1-Score": round(f1, 4)
         })
-
-        trained_models[name] = model
-
-        # Select best model using Macro F1
 
         if f1 > best_f1:
 
             best_f1 = f1
-
             best_model = model
-
             best_name = name
 
-    # =================================================
-    # 11. SAVE BEST MODEL
-    # =================================================
+    # Save best model
 
-    joblib.dump(
-        best_model,
-        MODEL_PATH
-    )
+    joblib.dump(best_model, MODEL_PATH)
 
     with open(INFO_PATH, "w") as file:
 
         json.dump({
-
             "best_model": best_name,
-
             "best_f1_score": float(best_f1),
-
             "features": FEATURES,
-
             "classes": CLASSES,
-
             "thresholds": {
                 "Low": "Below 60",
                 "Medium": "60 to below 80",
                 "High": "80 to 100"
             }
-
         }, file, indent=4)
-
-    # Save model comparison
 
     results_df = pd.DataFrame(results)
 
     results_df.to_csv(
-        os.path.join(
-            RESULT_DIR,
-            "model_comparison.csv"
-        ),
+        os.path.join(RESULT_DIR, "model_comparison.csv"),
         index=False
     )
 
-    # =================================================
-    # 12. MODEL COMPARISON GRAPH
-    # =================================================
+    # Model comparison graph
 
     fig1, ax1 = plt.subplots(figsize=(9, 5))
 
@@ -665,31 +549,19 @@ def evaluate_models():
         ax=ax1
     )
 
-    ax1.set_title(
-        "Machine Learning Model Comparison",
-        fontsize=15,
-        fontweight="bold"
-    )
-
+    ax1.set_title("Machine Learning Model Comparison")
     ax1.set_ylim(0, 1)
-
     ax1.set_ylabel("Macro F1-Score")
-
     ax1.set_xlabel("Algorithms")
 
     fig1.tight_layout()
 
     fig1.savefig(
-        os.path.join(
-            RESULT_DIR,
-            "model_comparison.png"
-        ),
+        os.path.join(RESULT_DIR, "model_comparison.png"),
         dpi=300
     )
 
-    # =================================================
-    # 13. CONFUSION MATRIX
-    # =================================================
+    # Confusion matrix
 
     best_predictions = best_model.predict(X_test)
 
@@ -712,133 +584,84 @@ def evaluate_models():
         ax=ax2
     )
 
-    ax2.set_title(
-        f"Confusion Matrix - {best_name}",
-        fontsize=14,
-        fontweight="bold"
-    )
-
+    ax2.set_title(f"Confusion Matrix - {best_name}")
     ax2.set_xlabel("Predicted Category")
-
     ax2.set_ylabel("Actual Category")
 
     fig2.tight_layout()
 
     fig2.savefig(
-        os.path.join(
-            RESULT_DIR,
-            "confusion_matrix.png"
-        ),
+        os.path.join(RESULT_DIR, "confusion_matrix.png"),
         dpi=300
     )
 
-    # Save test predictions for analysis
+    # Save test predictions
 
     test_results = X_test.copy()
 
     test_results["Actual_Category"] = y_test
-
     test_results["Predicted_Category"] = best_predictions
 
     test_results.to_csv(
-        os.path.join(
-            RESULT_DIR,
-            "test_predictions.csv"
-        ),
+        os.path.join(RESULT_DIR, "test_predictions.csv"),
         index=False
     )
-
-    status = (
-        f"Training completed successfully! "
-        f"{len(X)} usable records were evaluated."
-    )
-
-    best_text = f"Selected Model: {best_name}"
-
-    f1_text = f"Best Macro F1-Score: {best_f1:.4f}"
 
     return (
         results_df,
         fig1,
         fig2,
-        best_text,
-        f1_text,
-        status
+        best_name,
+        best_f1,
+        len(X)
     )
 
 
 # =====================================================
-# 14. LIVE STUDENT PREDICTION
+# 10. STUDENT PREDICTION
 # =====================================================
 
 def predict_performance(
-
     previous_scores,
     attendance,
     hours_studied,
     tutoring_sessions,
     sleep_hours,
     motivation_level
-
 ):
 
     if not os.path.exists(MODEL_PATH):
-
-        raise gr.Error(
+        raise FileNotFoundError(
             "Please train models first from Model Analytics."
         )
 
-    values = [
-        previous_scores,
-        attendance,
-        hours_studied,
-        tutoring_sessions,
-        sleep_hours
-    ]
-
-    if any(value is None for value in values):
-
-        raise gr.Error(
-            "Complete all student information."
-        )
-
     if not 50 <= previous_scores <= 100:
-        raise gr.Error("Previous scores must be 50-100.")
+        raise ValueError("Previous scores must be 50-100.")
 
     if not 60 <= attendance <= 100:
-        raise gr.Error("Attendance must be 60-100.")
+        raise ValueError("Attendance must be 60-100.")
 
     if not 1 <= hours_studied <= 44:
-        raise gr.Error("Study hours must be 1-44.")
+        raise ValueError("Study hours must be 1-44.")
 
     if not 0 <= tutoring_sessions <= 8:
-        raise gr.Error("Tutoring sessions must be 0-8.")
+        raise ValueError("Tutoring sessions must be 0-8.")
 
     if not 4 <= sleep_hours <= 10:
-        raise gr.Error("Sleep hours must be 4-10.")
+        raise ValueError("Sleep hours must be 4-10.")
 
     if motivation_level not in CLASSES:
-
-        raise gr.Error(
-            "Select a valid motivation level."
-        )
+        raise ValueError("Select a valid motivation level.")
 
     model = joblib.load(MODEL_PATH)
 
     student = pd.DataFrame([{
-
         "Previous_Scores": previous_scores,
-
         "Attendance": attendance,
-
         "Hours_Studied": hours_studied,
-
         "Tutoring_Sessions": tutoring_sessions,
-
         "Sleep_Hours": sleep_hours,
-
         "Motivation_Level": motivation_level
-
     }])
 
     prediction = model.predict(student)[0]
@@ -846,776 +669,588 @@ def predict_performance(
     probabilities = model.predict_proba(student)[0]
 
     probability_result = {
-
         category: float(probability)
-
         for category, probability in zip(
             model.classes_,
             probabilities
         )
-
     }
 
     confidence = probability_result[prediction] * 100
 
-    explanation = f"""
-## Student Prediction Analysis
+    return prediction, probability_result, confidence
 
-### Predicted Category: {prediction}
 
-| Student Feature | Value |
-|---|---:|
-| Previous Scores | {previous_scores} |
-| Attendance | {attendance}% |
-| Weekly Study Hours | {hours_studied} |
-| Tutoring Sessions | {tutoring_sessions} |
-| Sleep Hours | {sleep_hours} |
-| Motivation | {motivation_level} |
+# =====================================================
+# 11. HEADER
+# =====================================================
 
-### Model Confidence
+st.markdown("""
+<div class="main-header">
 
-**{confidence:.2f}%**
+    <h1>🎓 EduPredict AI</h1>
 
-This is the model's estimated probability for the
-predicted category, not a guarantee of correctness.
+    <h2>Student Performance Dashboard</h2>
 
-The prediction is intended to support academic guidance
-and should not replace teacher judgement.
-"""
+    <p>
+        Intelligent Academic Analytics Powered by Machine Learning
+    </p>
 
-    return (
-        probability_result,
-        explanation
+    <b>● Dashboard Active</b>
+
+</div>
+""", unsafe_allow_html=True)
+
+
+# =====================================================
+# 12. SIDEBAR NAVIGATION
+# =====================================================
+
+st.sidebar.title("🎓 EduPredict AI")
+st.sidebar.markdown("---")
+
+page = st.sidebar.radio(
+    "Navigation",
+    [
+        "Dashboard",
+        "Prediction",
+        "Dataset Management",
+        "Model Analytics",
+        "About Project"
+    ]
+)
+
+st.sidebar.markdown("---")
+st.sidebar.caption("Intelligent Student Performance Prediction System")
+
+
+# =====================================================
+# 13. DASHBOARD
+# =====================================================
+
+if page == "Dashboard":
+
+    st.title("Dashboard Overview")
+
+    try:
+        df = load_dataset()
+
+        total_records = len(df)
+        total_columns = len(df.columns)
+
+    except Exception as e:
+        total_records = 0
+        total_columns = 0
+        st.error(str(e))
+
+    col1, col2, col3, col4 = st.columns(4)
+
+    with col1:
+        st.markdown(
+            f'<div class="stat-card"><h4>TOTAL RECORDS</h4><h2>{total_records:,}</h2></div>',
+            unsafe_allow_html=True
+        )
+
+    with col2:
+        st.markdown(
+            '<div class="stat-card"><h4>ML ALGORITHMS</h4><h2>03 Models</h2></div>',
+            unsafe_allow_html=True
+        )
+
+    with col3:
+        st.markdown(
+            '<div class="stat-card"><h4>INPUT FEATURES</h4><h2>06 Features</h2></div>',
+            unsafe_allow_html=True
+        )
+
+    with col4:
+        st.markdown(
+            '<div class="stat-card"><h4>OUTPUT CLASSES</h4><h2>03 Classes</h2></div>',
+            unsafe_allow_html=True
+        )
+
+    st.markdown("---")
+
+    st.subheader("Project Information")
+
+    st.write(
+        "This system predicts student academic performance "
+        "using three supervised machine learning algorithms."
+    )
+
+    st.info(
+        "Navigate using the sidebar to predict performance, "
+        "manage the dataset and evaluate machine learning models."
     )
 
 
 # =====================================================
-# 15. ADVANCED FRONTEND DESIGN
+# 14. PREDICTION PAGE
 # =====================================================
 
-CSS = """
+elif page == "Prediction":
 
-@import url(
-'https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap'
-);
+    st.title("Student Performance Prediction")
 
-.gradio-container {
-
-    max-width: 1450px !important;
-
-    margin: auto !important;
-
-    font-family: 'Inter', sans-serif !important;
-
-    background: #F1F5F9 !important;
-
-}
-
-#main-header {
-
-    background: linear-gradient(
-        120deg,
-        #101D35,
-        #174B85,
-        #2563EB
-    );
-
-    padding: 30px;
-
-    border-radius: 18px;
-
-    color: white;
-
-    margin-bottom: 22px;
-
-}
-
-#main-header h1 {
-
-    color: white !important;
-
-    font-size: 29px !important;
-
-    font-weight: 800 !important;
-
-}
-
-#main-header p {
-
-    color: #DBEAFE !important;
-
-}
-
-.stat-card {
-
-    background: white;
-
-    border: 1px solid #E2E8F0;
-
-    border-radius: 14px;
-
-    padding: 18px;
-
-    min-height: 100px;
-
-}
-
-.stat-card h3 {
-
-    color: #64748B;
-
-    font-size: 12px;
-
-}
-
-.stat-card h2 {
-
-    color: #172554;
-
-    font-size: 24px;
-
-    font-weight: 800;
-
-}
-
-button {
-
-    border-radius: 9px !important;
-
-}
-
-#footer-note {
-
-    text-align: center;
-
-    color: #64748B;
-
-    font-size: 12px;
-
-    padding: 25px;
-
-}
-
-footer {
-
-    display: none !important;
-
-}
-
-"""
-
-
-# =====================================================
-# 16. BUILD GRADIO APPLICATION
-# =====================================================
-
-with gr.Blocks(
-
-    theme=gr.themes.Soft(
-        primary_hue="blue",
-        secondary_hue="indigo",
-        neutral_hue="slate"
-    ),
-
-    css=CSS,
-
-    title="EduPredict AI - Student Analytics"
-
-) as demo:
-
-    # ================================================
-    # HEADER
-    # ================================================
-
-    gr.HTML("""
-
-    <div id="main-header">
-
-        <div style="
-            display:flex;
-            justify-content:space-between;
-            align-items:center;
-            flex-wrap:wrap;
-            gap:15px;
-        ">
-
-            <div>
-
-                <div style="
-                    font-size:13px;
-                    letter-spacing:2px;
-                    font-weight:700;
-                    color:#BFDBFE;
-                ">
-                    EDUPREDICT AI
-                </div>
-
-                <h1>
-                    Student Performance Dashboard
-                </h1>
-
-                <p>
-                    Intelligent Academic Analytics
-                    Powered by Machine Learning
-                </p>
-
-            </div>
-
-            <div style="
-                background:rgba(255,255,255,0.15);
-                padding:14px;
-                border-radius:10px;
-            ">
-
-                <div style="font-size:12px;">
-                    SYSTEM STATUS
-                </div>
-
-                <b>● Dashboard Active</b>
-
-            </div>
-
-        </div>
-
-    </div>
-
-    """)
-
-    # ================================================
-    # DASHBOARD OVERVIEW
-    # ================================================
-
-    gr.Markdown("## Dashboard Overview")
-
-    with gr.Row():
-
-        gr.HTML("""
-        <div class="stat-card">
-            <h3>PROJECT TYPE</h3>
-            <h2>Supervised ML</h2>
-        </div>
-        """)
-
-        gr.HTML("""
-        <div class="stat-card">
-            <h3>ML ALGORITHMS</h3>
-            <h2>03 Models</h2>
-        </div>
-        """)
-
-        gr.HTML("""
-        <div class="stat-card">
-            <h3>INPUT FEATURES</h3>
-            <h2>06 Features</h2>
-        </div>
-        """)
-
-        gr.HTML("""
-        <div class="stat-card">
-            <h3>OUTPUT CLASSES</h3>
-            <h2>03 Classes</h2>
-        </div>
-        """)
-
-    gr.Markdown("---")
-
-    # ================================================
-    # MAIN TABS
-    # ================================================
-
-    with gr.Tabs():
-
-        # ============================================
-        # TAB 1: PREDICTION
-        # ============================================
-
-        with gr.Tab("Prediction"):
-
-            gr.Markdown("## Student Performance Prediction")
-
-            gr.Markdown(
-                "Enter student information to predict academic performance."
-            )
-
-            with gr.Row():
-
-                with gr.Column():
-
-                    with gr.Group():
-
-                        gr.Markdown("### Student Information")
-
-                        previous_scores = gr.Slider(
-                            50,
-                            100,
-                            value=72,
-                            step=1,
-                            label="Previous Scores"
-                        )
-
-                        attendance = gr.Slider(
-                            60,
-                            100,
-                            value=85,
-                            step=1,
-                            label="Attendance Percentage"
-                        )
-
-                        hours_studied = gr.Slider(
-                            1,
-                            44,
-                            value=20,
-                            step=1,
-                            label="Weekly Study Hours"
-                        )
-
-                        tutoring_sessions = gr.Slider(
-                            0,
-                            8,
-                            value=2,
-                            step=1,
-                            label="Tutoring Sessions"
-                        )
-
-                        sleep_hours = gr.Slider(
-                            4,
-                            10,
-                            value=7,
-                            step=1,
-                            label="Sleep Hours"
-                        )
-
-                        motivation_level = gr.Dropdown(
-                            CLASSES,
-                            value="Medium",
-                            label="Motivation Level"
-                        )
-
-                        predict_btn = gr.Button(
-                            "Predict Performance",
-                            variant="primary"
-                        )
-
-                        clear_btn = gr.Button(
-                            "Clear Form"
-                        )
-
-                with gr.Column():
-
-                    with gr.Group():
-
-                        gr.Markdown("### Prediction Results")
-
-                        prediction_output = gr.Label(
-                            label="Performance Category",
-                            num_top_classes=3
-                        )
-
-                        explanation_output = gr.Markdown(
-                            "Your prediction will appear here."
-                        )
-
-            predict_btn.click(
-
-                fn=predict_performance,
-
-                inputs=[
-                    previous_scores,
-                    attendance,
-                    hours_studied,
-                    tutoring_sessions,
-                    sleep_hours,
-                    motivation_level
-                ],
-
-                outputs=[
-                    prediction_output,
-                    explanation_output
-                ]
-
-            )
-
-            clear_btn.click(
-
-                fn=lambda: (
-                    72, 85, 20, 2, 7, "Medium",
-                    None,
-                    "Your prediction will appear here."
-                ),
-
-                inputs=[],
-
-                outputs=[
-                    previous_scores,
-                    attendance,
-                    hours_studied,
-                    tutoring_sessions,
-                    sleep_hours,
-                    motivation_level,
-                    prediction_output,
-                    explanation_output
-                ]
-
-            )
-
-        # ============================================
-        # TAB 2: DATASET MANAGEMENT
-        # ============================================
-
-        with gr.Tab("Dataset Management"):
-
-            gr.Markdown("## Student Dataset Management")
-
-            gr.Markdown(
-                "Add, view and remove student records."
-            )
-
-            with gr.Row():
-
-                with gr.Column():
-
-                    total_records = gr.Textbox(
-                        label="Total Records",
-                        interactive=False
-                    )
-
-                with gr.Column():
-
-                    total_columns = gr.Textbox(
-                        label="Total Columns",
-                        interactive=False
-                    )
-
-            view_btn = gr.Button(
-                "View / Refresh Dataset",
-                variant="primary"
-            )
-
-            dataset_table = gr.Dataframe(
-                label="Student Dataset",
-                interactive=False,
-                max_height=400
-            )
-
-            dataset_status = gr.Textbox(
-                label="Dataset Status",
-                interactive=False
-            )
-
-            view_btn.click(
-
-                fn=view_dataset,
-
-                inputs=[],
-
-                outputs=[
-                    dataset_table,
-                    total_records,
-                    total_columns,
-                    dataset_status
-                ]
-
-            )
-
-            gr.Markdown("---")
-
-            # ADD RECORD
-
-            gr.Markdown("## Add New Student Record")
-
-            with gr.Group():
-
-                with gr.Row():
-
-                    add_previous = gr.Slider(
-                        50, 100,
-                        value=75,
-                        step=1,
-                        label="Previous Scores"
-                    )
-
-                    add_attendance = gr.Slider(
-                        60, 100,
-                        value=85,
-                        step=1,
-                        label="Attendance"
-                    )
-
-                with gr.Row():
-
-                    add_hours = gr.Slider(
-                        1, 44,
-                        value=20,
-                        step=1,
-                        label="Weekly Study Hours"
-                    )
-
-                    add_tutoring = gr.Slider(
-                        0, 8,
-                        value=2,
-                        step=1,
-                        label="Tutoring Sessions"
-                    )
-
-                with gr.Row():
-
-                    add_sleep = gr.Slider(
-                        4, 10,
-                        value=7,
-                        step=1,
-                        label="Sleep Hours"
-                    )
-
-                    add_motivation = gr.Dropdown(
-                        CLASSES,
-                        value="Medium",
-                        label="Motivation Level"
-                    )
-
-                add_exam_score = gr.Slider(
-                    0, 100,
-                    value=75,
-                    step=1,
-                    label="Exam Score"
-                )
-
-                add_btn = gr.Button(
-                    "Add Student Record",
-                    variant="primary"
-                )
-
-            add_btn.click(
-
-                fn=add_record,
-
-                inputs=[
-                    add_previous,
-                    add_attendance,
-                    add_hours,
-                    add_tutoring,
-                    add_sleep,
-                    add_motivation,
-                    add_exam_score
-                ],
-
-                outputs=[
-                    dataset_table,
-                    total_records,
-                    total_columns,
-                    dataset_status
-                ]
-
-            )
-
-            gr.Markdown("---")
-
-            # REMOVE RECORD
-
-            gr.Markdown("## Remove Student Records")
-
-            gr.Markdown(
-                "Enter Record IDs separated by commas. Example: 2, 5, 8"
-            )
-
-            remove_ids = gr.Textbox(
-                label="Record IDs",
-                placeholder="2, 5, 8"
-            )
-
-            remove_btn = gr.Button(
-                "Remove Selected Records",
-                variant="stop"
-            )
-
-            remove_btn.click(
-
-                fn=remove_records,
-
-                inputs=[remove_ids],
-
-                outputs=[
-                    dataset_table,
-                    total_records,
-                    total_columns,
-                    dataset_status
-                ]
-
-            )
-
-        # ============================================
-        # TAB 3: MODEL ANALYTICS
-        # ============================================
-
-        with gr.Tab("Model Analytics"):
-
-            gr.Markdown("## Machine Learning Model Analytics")
-
-            gr.Markdown("""
-            Train and compare all three classification algorithms.
-
-            - Decision Tree
-            - Gaussian Naive Bayes
-            - Support Vector Machine
-            """)
-
-            with gr.Group():
-
-                gr.Markdown("### Training Center")
-
-                evaluate_btn = gr.Button(
-                    "Train Models & Generate Results",
-                    variant="primary"
-                )
-
-                evaluation_status = gr.Textbox(
-                    label="Training Status",
-                    interactive=False
-                )
-
-            gr.Markdown("---")
-
-            gr.Markdown("### Best Model Selection")
-
-            with gr.Row():
-
-                best_model_output = gr.Textbox(
-                    label="Selected Best Model",
-                    interactive=False
-                )
-
-                best_f1_output = gr.Textbox(
-                    label="Best Macro F1-Score",
-                    interactive=False
-                )
-
-            gr.Markdown("### Model Comparison Table")
-
-            results_table = gr.Dataframe(
-                label="Evaluation Metrics",
-                interactive=False
-            )
-
-            gr.Markdown("### Model Comparison Graph")
-
-            comparison_plot = gr.Plot(
-                label="F1-Score Comparison"
-            )
-
-            gr.Markdown("### Confusion Matrix")
-
-            confusion_plot = gr.Plot(
-                label="Best Model Confusion Matrix"
-            )
-
-            evaluate_btn.click(
-
-                fn=evaluate_models,
-
-                inputs=[],
-
-                outputs=[
-                    results_table,
-                    comparison_plot,
-                    confusion_plot,
-                    best_model_output,
-                    best_f1_output,
-                    evaluation_status
-                ],
-
-                show_progress="full"
-
-            )
-
-        # ============================================
-        # TAB 4: ABOUT PROJECT
-        # ============================================
-
-        with gr.Tab("About Project"):
-
-            gr.Markdown("""
-            # Intelligent Student Performance Prediction System
-
-            ### Project Objective
-
-            To predict student academic performance using
-            supervised machine learning algorithms.
-
-            ### Six Input Features
-
-            1. Previous Scores
-            2. Attendance
-            3. Weekly Study Hours
-            4. Tutoring Sessions
-            5. Sleep Hours
-            6. Motivation Level
-
-            ### Algorithms
-
-            - Decision Tree
-            - Gaussian Naive Bayes
-            - Support Vector Machine
-
-            ### Output Categories
-
-            - Low
-            - Medium
-            - High
-
-            ### Evaluation Metrics
-
-            - Accuracy
-            - Precision
-            - Recall
-            - F1-Score
-            - Confusion Matrix
-
-            ### Technologies
-
-            Python, Pandas, NumPy, Scikit-learn,
-            Matplotlib, Seaborn and Gradio.
-
-            ### Important Notice
-
-            Predictions are estimates based on the
-            available dataset. They should support
-            teacher judgement, not replace it.
-            """)
-
-    # ================================================
-    # FOOTER
-    # ================================================
-
-    gr.HTML("""
-    <div id="footer-note">
-
-        <hr>
-
-        <b>EduPredict AI</b>
-
-        <br><br>
-
-        Intelligent Student Performance Prediction System
-
-        <br>
-
-        Machine Learning Lab Project
-
-    </div>
-    """)
-
-
-# =====================================================
-# 17. RUN APPLICATION
-# =====================================================
-
-if __name__ == "__main__":
-
-    demo.queue().launch(
-
-        server_name="127.0.0.1",
-
-        server_port=7860,
-
-        show_error=True
-
+    st.write(
+        "Enter student information to predict academic performance."
     )
+
+    with st.form("prediction_form"):
+
+        col1, col2 = st.columns(2)
+
+        with col1:
+
+            previous_scores = st.slider(
+                "Previous Scores",
+                50, 100, 72
+            )
+
+            attendance = st.slider(
+                "Attendance Percentage",
+                60, 100, 85
+            )
+
+            hours_studied = st.slider(
+                "Weekly Study Hours",
+                1, 44, 20
+            )
+
+        with col2:
+
+            tutoring_sessions = st.slider(
+                "Tutoring Sessions",
+                0, 8, 2
+            )
+
+            sleep_hours = st.slider(
+                "Sleep Hours",
+                4, 10, 7
+            )
+
+            motivation_level = st.selectbox(
+                "Motivation Level",
+                CLASSES,
+                index=1
+            )
+
+        predict_btn = st.form_submit_button(
+            "Predict Performance",
+            type="primary",
+            use_container_width=True
+        )
+
+    if predict_btn:
+
+        try:
+
+            prediction, probabilities, confidence = predict_performance(
+                previous_scores,
+                attendance,
+                hours_studied,
+                tutoring_sessions,
+                sleep_hours,
+                motivation_level
+            )
+
+            st.markdown("---")
+
+            st.subheader("Prediction Results")
+
+            if prediction == "High":
+                st.success(f"Predicted Category: {prediction}")
+
+            elif prediction == "Medium":
+                st.warning(f"Predicted Category: {prediction}")
+
+            else:
+                st.error(f"Predicted Category: {prediction}")
+
+            col1, col2 = st.columns(2)
+
+            with col1:
+                st.metric(
+                    "Model Confidence",
+                    f"{confidence:.2f}%"
+                )
+
+            with col2:
+                st.metric(
+                    "Predicted Category",
+                    prediction
+                )
+
+            st.subheader("Class Probabilities")
+
+            probability_df = pd.DataFrame({
+                "Category": list(probabilities.keys()),
+                "Probability": list(probabilities.values())
+            })
+
+            st.bar_chart(
+                probability_df.set_index("Category")
+            )
+
+            st.subheader("Student Information")
+
+            st.dataframe(pd.DataFrame([{
+                "Previous Scores": previous_scores,
+                "Attendance": attendance,
+                "Study Hours": hours_studied,
+                "Tutoring Sessions": tutoring_sessions,
+                "Sleep Hours": sleep_hours,
+                "Motivation": motivation_level
+            }]), use_container_width=True)
+
+            st.info(
+                "This prediction is an estimate based on the available "
+                "dataset. It should support teacher judgement, not "
+                "replace it."
+            )
+
+        except Exception as e:
+            st.error(str(e))
+
+
+# =====================================================
+# 15. DATASET MANAGEMENT PAGE
+# =====================================================
+
+elif page == "Dataset Management":
+
+    st.title("Student Dataset Management")
+
+    try:
+
+        df = load_dataset()
+
+        records, columns = dataset_summary(df)
+
+        col1, col2 = st.columns(2)
+
+        col1.metric("Total Records", records)
+        col2.metric("Total Columns", columns)
+
+        st.subheader("Student Dataset")
+
+        st.dataframe(
+            display_dataset(df),
+            use_container_width=True,
+            height=400
+        )
+
+        st.download_button(
+            "Download Dataset CSV",
+            data=df.to_csv(index=False).encode("utf-8"),
+            file_name="student_performance.csv",
+            mime="text/csv"
+        )
+
+    except Exception as e:
+
+        st.error(str(e))
+        st.stop()
+
+    st.markdown("---")
+
+    st.subheader("Add New Student Record")
+
+    with st.form("add_record_form"):
+
+        col1, col2 = st.columns(2)
+
+        with col1:
+
+            add_previous = st.slider(
+                "Previous Scores",
+                50, 100, 75,
+                key="add_previous"
+            )
+
+            add_attendance = st.slider(
+                "Attendance",
+                60, 100, 85,
+                key="add_attendance"
+            )
+
+            add_hours = st.slider(
+                "Weekly Study Hours",
+                1, 44, 20,
+                key="add_hours"
+            )
+
+        with col2:
+
+            add_tutoring = st.slider(
+                "Tutoring Sessions",
+                0, 8, 2,
+                key="add_tutoring"
+            )
+
+            add_sleep = st.slider(
+                "Sleep Hours",
+                4, 10, 7,
+                key="add_sleep"
+            )
+
+            add_motivation = st.selectbox(
+                "Motivation Level",
+                CLASSES,
+                index=1,
+                key="add_motivation"
+            )
+
+        add_exam_score = st.slider(
+            "Exam Score",
+            0, 100, 75,
+            key="add_exam_score"
+        )
+
+        add_btn = st.form_submit_button(
+            "Add Student Record",
+            type="primary"
+        )
+
+    if add_btn:
+
+        try:
+
+            updated_df = add_record(
+                add_previous,
+                add_attendance,
+                add_hours,
+                add_tutoring,
+                add_sleep,
+                add_motivation,
+                add_exam_score
+            )
+
+            st.success("Student record added successfully!")
+
+            st.metric("Updated Total Records", len(updated_df))
+
+        except Exception as e:
+            st.error(str(e))
+
+    st.markdown("---")
+
+    st.subheader("Remove Student Records")
+
+    st.write(
+        "Enter Record IDs separated by commas. Example: 2, 5, 8"
+    )
+
+    with st.form("remove_record_form"):
+
+        record_ids = st.text_input(
+            "Record IDs",
+            placeholder="2, 5, 8"
+        )
+
+        remove_btn = st.form_submit_button(
+            "Remove Selected Records",
+            type="primary"
+        )
+
+    if remove_btn:
+
+        try:
+
+            updated_df = remove_records(record_ids)
+
+            st.success(
+                f"Successfully removed records. "
+                f"Remaining records: {len(updated_df)}"
+            )
+
+            st.dataframe(
+                display_dataset(updated_df),
+                use_container_width=True
+            )
+
+        except Exception as e:
+            st.error(str(e))
+
+
+# =====================================================
+# 16. MODEL ANALYTICS PAGE
+# =====================================================
+
+elif page == "Model Analytics":
+
+    st.title("Machine Learning Model Analytics")
+
+    st.write("""
+    Train and compare three classification algorithms:
+
+    - Decision Tree
+    - Gaussian Naive Bayes
+    - Support Vector Machine
+    """)
+
+    st.markdown("---")
+
+    if st.button(
+        "Train Models & Generate Results",
+        type="primary",
+        use_container_width=True
+    ):
+
+        try:
+
+            with st.spinner(
+                "Training models. Please wait..."
+            ):
+
+                (
+                    results_df,
+                    fig1,
+                    fig2,
+                    best_name,
+                    best_f1,
+                    usable_records
+                ) = evaluate_models()
+
+                st.session_state["results_df"] = results_df
+                st.session_state["fig1"] = fig1
+                st.session_state["fig2"] = fig2
+                st.session_state["best_name"] = best_name
+                st.session_state["best_f1"] = best_f1
+                st.session_state["usable_records"] = usable_records
+
+            st.success("Training completed successfully!")
+
+        except Exception as e:
+
+            st.error(f"Training failed: {str(e)}")
+
+    if "results_df" in st.session_state:
+
+        st.markdown("---")
+
+        st.subheader("Best Model Selection")
+
+        col1, col2, col3 = st.columns(3)
+
+        col1.metric(
+            "Selected Model",
+            st.session_state["best_name"]
+        )
+
+        col2.metric(
+            "Best Macro F1-Score",
+            f"{st.session_state['best_f1']:.4f}"
+        )
+
+        col3.metric(
+            "Usable Records",
+            st.session_state["usable_records"]
+        )
+
+        st.markdown("---")
+
+        st.subheader("Model Comparison Table")
+
+        st.dataframe(
+            st.session_state["results_df"],
+            use_container_width=True
+        )
+
+        st.subheader("Model Comparison Graph")
+
+        st.pyplot(
+            st.session_state["fig1"],
+            use_container_width=True
+        )
+
+        st.subheader("Confusion Matrix")
+
+        st.pyplot(
+            st.session_state["fig2"],
+            use_container_width=True
+        )
+
+        st.download_button(
+            "Download Model Comparison CSV",
+            data=st.session_state["results_df"].to_csv(
+                index=False
+            ).encode("utf-8"),
+            file_name="model_comparison.csv",
+            mime="text/csv"
+        )
+
+    else:
+
+        st.info(
+            "Click Train Models to generate evaluation results."
+        )
+
+
+# =====================================================
+# 17. ABOUT PROJECT PAGE
+# =====================================================
+
+elif page == "About Project":
+
+    st.title("About EduPredict AI")
+
+    st.markdown("""
+    ### Project Objective
+
+    To predict student academic performance using
+    supervised machine learning algorithms.
+
+    ### Six Input Features
+
+    1. Previous Scores
+    2. Attendance
+    3. Weekly Study Hours
+    4. Tutoring Sessions
+    5. Sleep Hours
+    6. Motivation Level
+
+    ### Machine Learning Algorithms
+
+    - Decision Tree
+    - Gaussian Naive Bayes
+    - Support Vector Machine
+
+    ### Output Categories
+
+    - Low
+    - Medium
+    - High
+
+    ### Evaluation Metrics
+
+    - Accuracy
+    - Precision
+    - Recall
+    - F1-Score
+    - Confusion Matrix
+
+    ### Technologies
+
+    Python, Streamlit, Pandas, NumPy, Scikit-learn,
+    Matplotlib, Seaborn and Joblib.
+
+    ### Important Notice
+
+    Predictions are estimates based on the available dataset.
+    They should support teacher judgement, not replace it.
+    """)
+
+
+# =====================================================
+# 18. FOOTER
+# =====================================================
+
+st.markdown("---")
+
+st.markdown(
+    "<center><b>EduPredict AI</b><br>"
+    "Intelligent Student Performance Prediction System<br>"
+    "Machine Learning Project</center>",
+    unsafe_allow_html=True
+)
