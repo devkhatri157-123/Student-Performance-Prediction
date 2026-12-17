@@ -77,72 +77,158 @@ CLASSES = ["Low", "Medium", "High"]
 # 2. CUSTOM DESIGN
 # =====================================================
 
+# =====================================================
+# 2. PROFESSIONAL DARK BLUE DESIGN
+# =====================================================
+
 st.markdown("""
 <style>
 
+/* Main Application Background */
 .stApp {
-    background-color: #F1F5F9;
+    background: linear-gradient(135deg, #080F1F, #101D35, #142B4D);
+    color: #F8FAFC;
 }
 
+/* Main Content Area */
+[data-testid="stAppViewContainer"] {
+    background: transparent;
+}
+
+[data-testid="stHeader"] {
+    background: rgba(8, 15, 31, 0.95);
+}
+
+/* Main Text */
+h1, h2, h3, h4, h5, p, label,
+[data-testid="stMarkdownContainer"] {
+    color: #F8FAFC !important;
+}
+
+/* Sidebar */
 [data-testid="stSidebar"] {
-    background-color: #101D35;
+    background: linear-gradient(180deg, #0B1730, #102C50);
+    border-right: 1px solid #2563EB;
 }
 
 [data-testid="stSidebar"] * {
-    color: white;
+    color: #FFFFFF !important;
 }
 
+/* Header */
 .main-header {
-    background: linear-gradient(
-        120deg,
-        #101D35,
-        #174B85,
-        #2563EB
-    );
-    padding: 30px;
+    background: linear-gradient(120deg, #102344, #1557A5, #2563EB);
+    padding: 32px;
     border-radius: 18px;
     color: white;
-    margin-bottom: 25px;
+    border: 1px solid #3B82F6;
+    box-shadow: 0 8px 30px rgba(37, 99, 235, 0.25);
+    margin-bottom: 28px;
 }
 
-.main-header h1 {
-    color: white;
-    font-size: 30px;
+.main-header h1,
+.main-header h2 {
+    color: white !important;
     font-weight: 800;
 }
 
 .main-header p {
-    color: #DBEAFE;
-    font-size: 15px;
+    color: #DBEAFE !important;
 }
 
+/* Dashboard Cards */
 .stat-card {
-    background: white;
-    padding: 22px;
-    border-radius: 14px;
-    border: 1px solid #E2E8F0;
-    margin-bottom: 10px;
+    background: linear-gradient(145deg, #172C4D, #1D3B65);
+    padding: 23px;
+    border-radius: 16px;
+    border: 1px solid #315783;
+    margin-bottom: 12px;
+    box-shadow: 0 5px 20px rgba(0,0,0,0.2);
 }
 
 .stat-card h4 {
-    color: #64748B;
+    color: #93C5FD !important;
     font-size: 13px;
+    letter-spacing: 1px;
     margin: 0;
 }
 
 .stat-card h2 {
-    color: #172554;
-    font-size: 25px;
-    margin-top: 8px;
+    color: #FFFFFF !important;
+    font-size: 26px;
+    margin-top: 10px;
+    font-weight: 800;
 }
 
-.stButton button {
-    border-radius: 9px;
-    font-weight: 600;
+/* Buttons */
+.stButton button,
+.stDownloadButton button {
+    background: linear-gradient(90deg, #2563EB, #0EA5E9);
+    color: white !important;
+    border: none;
+    border-radius: 10px;
+    font-weight: 700;
+    padding: 10px 18px;
+}
+
+.stButton button:hover,
+.stDownloadButton button:hover {
+    background: #1D4ED8;
+    border: 1px solid #60A5FA;
+}
+
+/* Input Fields */
+.stTextInput input,
+.stNumberInput input,
+.stSelectbox div[data-baseweb="select"],
+.stTextArea textarea {
+    background-color: #172C4D !important;
+    color: white !important;
+    border: 1px solid #3B5D85 !important;
+    border-radius: 8px;
+}
+
+/* Slider */
+.stSlider [data-baseweb="slider"] {
+    color: #3B82F6;
+}
+
+/* Dataframe and Tables */
+[data-testid="stDataFrame"] {
+    background: #172C4D;
+    border: 1px solid #315783;
+    border-radius: 12px;
+}
+
+/* Metrics */
+[data-testid="stMetric"] {
+    background: linear-gradient(145deg, #172C4D, #1D3B65);
+    border: 1px solid #315783;
+    padding: 16px;
+    border-radius: 12px;
+}
+
+[data-testid="stMetricLabel"] {
+    color: #93C5FD !important;
+}
+
+[data-testid="stMetricValue"] {
+    color: #FFFFFF !important;
+}
+
+/* Alerts */
+[data-testid="stAlert"] {
+    border-radius: 12px;
+}
+
+/* Footer */
+hr {
+    border-color: #315783;
 }
 
 </style>
 """, unsafe_allow_html=True)
+
 
 
 # =====================================================
