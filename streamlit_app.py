@@ -46,6 +46,22 @@ RESULT_DIR = "results"
 MODEL_PATH = os.path.join(MODEL_DIR, "best_model.pkl")
 INFO_PATH = os.path.join(MODEL_DIR, "model_info.json")
 
+COMPARISON_PATH = os.path.join(
+    RESULT_DIR, "model_comparison.csv"
+)
+
+GRAPH_PATH = os.path.join(
+    RESULT_DIR, "model_comparison.png"
+)
+
+CM_PATH = os.path.join(
+    RESULT_DIR, "confusion_matrix.png"
+)
+
+PREDICTIONS_PATH = os.path.join(
+    RESULT_DIR, "test_predictions.csv"
+)
+
 os.makedirs(MODEL_DIR, exist_ok=True)
 os.makedirs(RESULT_DIR, exist_ok=True)
 
@@ -66,16 +82,14 @@ NUMERIC_FEATURES = [
     "Sleep_Hours"
 ]
 
-CATEGORICAL_FEATURES = ["Motivation_Level"]
+CATEGORICAL_FEATURES = [
+    "Motivation_Level"
+]
 
 REQUIRED_COLUMNS = FEATURES + ["Exam_Score"]
 
 CLASSES = ["Low", "Medium", "High"]
 
-
-# =====================================================
-# 2. CUSTOM DESIGN
-# =====================================================
 
 # =====================================================
 # 2. PROFESSIONAL DARK BLUE DESIGN
@@ -84,13 +98,13 @@ CLASSES = ["Low", "Medium", "High"]
 st.markdown("""
 <style>
 
-/* Main Application Background */
 .stApp {
-    background: linear-gradient(135deg, #080F1F, #101D35, #142B4D);
+    background: linear-gradient(
+        135deg, #080F1F, #101D35, #142B4D
+    );
     color: #F8FAFC;
 }
 
-/* Main Content Area */
 [data-testid="stAppViewContainer"] {
     background: transparent;
 }
@@ -99,15 +113,18 @@ st.markdown("""
     background: rgba(8, 15, 31, 0.95);
 }
 
-/* Main Text */
-h1, h2, h3, h4, h5, p, label,
-[data-testid="stMarkdownContainer"] {
+h1, h2, h3, h4, h5, p, label {
     color: #F8FAFC !important;
 }
 
-/* Sidebar */
+[data-testid="stMarkdownContainer"] {
+    color: #F8FAFC;
+}
+
 [data-testid="stSidebar"] {
-    background: linear-gradient(180deg, #0B1730, #102C50);
+    background: linear-gradient(
+        180deg, #0B1730, #102C50
+    );
     border-right: 1px solid #2563EB;
 }
 
@@ -115,14 +132,14 @@ h1, h2, h3, h4, h5, p, label,
     color: #FFFFFF !important;
 }
 
-/* Header */
 .main-header {
-    background: linear-gradient(120deg, #102344, #1557A5, #2563EB);
+    background: linear-gradient(
+        120deg, #102344, #1557A5, #2563EB
+    );
     padding: 32px;
     border-radius: 18px;
-    color: white;
     border: 1px solid #3B82F6;
-    box-shadow: 0 8px 30px rgba(37, 99, 235, 0.25);
+    box-shadow: 0 8px 30px rgba(37,99,235,0.25);
     margin-bottom: 28px;
 }
 
@@ -136,9 +153,10 @@ h1, h2, h3, h4, h5, p, label,
     color: #DBEAFE !important;
 }
 
-/* Dashboard Cards */
 .stat-card {
-    background: linear-gradient(145deg, #172C4D, #1D3B65);
+    background: linear-gradient(
+        145deg, #172C4D, #1D3B65
+    );
     padding: 23px;
     border-radius: 16px;
     border: 1px solid #315783;
@@ -160,10 +178,12 @@ h1, h2, h3, h4, h5, p, label,
     font-weight: 800;
 }
 
-/* Buttons */
 .stButton button,
-.stDownloadButton button {
-    background: linear-gradient(90deg, #2563EB, #0EA5E9);
+.stDownloadButton button,
+.stFormSubmitButton button {
+    background: linear-gradient(
+        90deg, #2563EB, #0EA5E9
+    );
     color: white !important;
     border: none;
     border-radius: 10px;
@@ -177,7 +197,6 @@ h1, h2, h3, h4, h5, p, label,
     border: 1px solid #60A5FA;
 }
 
-/* Input Fields */
 .stTextInput input,
 .stNumberInput input,
 .stSelectbox div[data-baseweb="select"],
@@ -188,21 +207,16 @@ h1, h2, h3, h4, h5, p, label,
     border-radius: 8px;
 }
 
-/* Slider */
-.stSlider [data-baseweb="slider"] {
-    color: #3B82F6;
-}
-
-/* Dataframe and Tables */
 [data-testid="stDataFrame"] {
     background: #172C4D;
     border: 1px solid #315783;
     border-radius: 12px;
 }
 
-/* Metrics */
 [data-testid="stMetric"] {
-    background: linear-gradient(145deg, #172C4D, #1D3B65);
+    background: linear-gradient(
+        145deg, #172C4D, #1D3B65
+    );
     border: 1px solid #315783;
     padding: 16px;
     border-radius: 12px;
@@ -216,19 +230,16 @@ h1, h2, h3, h4, h5, p, label,
     color: #FFFFFF !important;
 }
 
-/* Alerts */
 [data-testid="stAlert"] {
     border-radius: 12px;
 }
 
-/* Footer */
 hr {
     border-color: #315783;
 }
 
 </style>
 """, unsafe_allow_html=True)
-
 
 
 # =====================================================
@@ -239,11 +250,14 @@ def load_dataset():
 
     if not os.path.exists(DATASET_PATH):
         raise FileNotFoundError(
-            "Dataset not found! Add student_performance.csv "
-            "to your project folder."
+            "Dataset not found! Please add "
+            "student_performance.csv to project folder."
         )
 
     df = pd.read_csv(DATASET_PATH)
+
+    if df.empty:
+        raise ValueError("Dataset is empty.")
 
     missing_columns = [
         col for col in REQUIRED_COLUMNS
@@ -285,7 +299,32 @@ def dataset_summary(df):
 
 
 # =====================================================
-# 4. ADD STUDENT RECORD
+# 4. INVALIDATE OLD MODEL
+# =====================================================
+
+def invalidate_model():
+
+    if os.path.exists(MODEL_PATH):
+        os.remove(MODEL_PATH)
+
+    if os.path.exists(INFO_PATH):
+        os.remove(INFO_PATH)
+
+    # Clear old analytics from current session
+
+    for key in [
+        "results_df",
+        "fig1",
+        "fig2",
+        "best_name",
+        "best_f1",
+        "usable_records"
+    ]:
+        st.session_state.pop(key, None)
+
+
+# =====================================================
+# 5. ADD STUDENT RECORD
 # =====================================================
 
 def add_record(
@@ -345,13 +384,18 @@ def add_record(
         ignore_index=True
     )
 
-    updated_df.to_csv(DATASET_PATH, index=False)
+    updated_df.to_csv(
+        DATASET_PATH,
+        index=False
+    )
+
+    invalidate_model()
 
     return updated_df
 
 
 # =====================================================
-# 5. REMOVE STUDENT RECORDS
+# 6. REMOVE STUDENT RECORDS
 # =====================================================
 
 def remove_records(record_ids):
@@ -366,19 +410,29 @@ def remove_records(record_ids):
             int(value.strip())
             for value in record_ids.split(",")
         ]
+
     except ValueError:
         raise ValueError(
             "Enter valid IDs separated by commas."
         )
 
     if len(ids) != len(set(ids)):
-        raise ValueError("Duplicate Record IDs are not allowed.")
+        raise ValueError(
+            "Duplicate Record IDs are not allowed."
+        )
 
-    if any(record_id < 1 or record_id > len(df) for record_id in ids):
-        raise ValueError("Invalid Record ID. Refresh the dataset.")
+    if any(
+        record_id < 1 or record_id > len(df)
+        for record_id in ids
+    ):
+        raise ValueError(
+            "Invalid Record ID. Refresh the dataset."
+        )
 
     if len(df) - len(ids) < 10:
-        raise ValueError("At least 10 records must remain.")
+        raise ValueError(
+            "At least 10 records must remain."
+        )
 
     backup_dataset()
 
@@ -388,13 +442,18 @@ def remove_records(record_ids):
         df.index[positions]
     ).reset_index(drop=True)
 
-    updated_df.to_csv(DATASET_PATH, index=False)
+    updated_df.to_csv(
+        DATASET_PATH,
+        index=False
+    )
+
+    invalidate_model()
 
     return updated_df
 
 
 # =====================================================
-# 6. CREATE PERFORMANCE CATEGORIES
+# 7. CREATE PERFORMANCE CATEGORIES
 # =====================================================
 
 def create_category(score):
@@ -410,7 +469,7 @@ def create_category(score):
 
 
 # =====================================================
-# 7. PREPARE DATASET
+# 8. PREPARE DATASET
 # =====================================================
 
 def prepare_data():
@@ -441,6 +500,8 @@ def prepare_data():
             errors="coerce"
         )
 
+    # Remove invalid target records
+
     df = df.dropna(subset=["Exam_Score"])
 
     df = df[
@@ -448,6 +509,14 @@ def prepare_data():
     ]
 
     df = df.drop_duplicates()
+
+    if len(df) < 15:
+        raise ValueError(
+            "At least 15 valid records are required "
+            "for model training."
+        )
+
+    # Create output classes
 
     df["Performance_Category"] = (
         df["Exam_Score"].apply(create_category)
@@ -458,30 +527,41 @@ def prepare_data():
 
     if y.nunique() != 3:
         raise ValueError(
-            "Dataset must contain Low, Medium and High classes."
+            "Dataset must contain Low, Medium "
+            "and High performance categories."
         )
 
     if y.value_counts().min() < 5:
         raise ValueError(
-            "Each category needs at least 5 records."
+            "Each category must have at least "
+            "5 records."
         )
 
     return X, y
 
 
 # =====================================================
-# 8. PREPROCESSING PIPELINE
+# 9. PREPROCESSING PIPELINE
 # =====================================================
 
 def create_preprocessor():
 
     numeric_pipeline = Pipeline([
-        ("imputer", SimpleImputer(strategy="median")),
-        ("scaler", StandardScaler())
+        (
+            "imputer",
+            SimpleImputer(strategy="median")
+        ),
+        (
+            "scaler",
+            StandardScaler()
+        )
     ])
 
     categorical_pipeline = Pipeline([
-        ("imputer", SimpleImputer(strategy="most_frequent")),
+        (
+            "imputer",
+            SimpleImputer(strategy="most_frequent")
+        ),
         (
             "encoder",
             OrdinalEncoder(
@@ -493,15 +573,23 @@ def create_preprocessor():
     ])
 
     preprocessor = ColumnTransformer([
-        ("numeric", numeric_pipeline, NUMERIC_FEATURES),
-        ("categorical", categorical_pipeline, CATEGORICAL_FEATURES)
+        (
+            "numeric",
+            numeric_pipeline,
+            NUMERIC_FEATURES
+        ),
+        (
+            "categorical",
+            categorical_pipeline,
+            CATEGORICAL_FEATURES
+        )
     ])
 
     return preprocessor
 
 
 # =====================================================
-# 9. TRAIN AND EVALUATE MODELS
+# 10. TRAIN AND EVALUATE MODELS
 # =====================================================
 
 def evaluate_models():
@@ -543,21 +631,30 @@ def evaluate_models():
     for name, algorithm in algorithms.items():
 
         model = Pipeline([
-            ("preprocessor", create_preprocessor()),
-            ("classifier", algorithm)
+            (
+                "preprocessor",
+                create_preprocessor()
+            ),
+            (
+                "classifier",
+                algorithm
+            )
         ])
 
         model.fit(X_train, y_train)
 
         train_predictions = model.predict(X_train)
+
         test_predictions = model.predict(X_test)
 
         train_accuracy = accuracy_score(
-            y_train, train_predictions
+            y_train,
+            train_predictions
         )
 
         accuracy = accuracy_score(
-            y_test, test_predictions
+            y_test,
+            test_predictions
         )
 
         precision = precision_score(
@@ -582,12 +679,28 @@ def evaluate_models():
         )
 
         results.append({
+
             "Algorithm": name,
-            "Training Accuracy": round(train_accuracy, 4),
-            "Accuracy": round(accuracy, 4),
-            "Precision": round(precision, 4),
-            "Recall": round(recall, 4),
-            "F1-Score": round(f1, 4)
+
+            "Training Accuracy": round(
+                train_accuracy, 4
+            ),
+
+            "Accuracy": round(
+                accuracy, 4
+            ),
+
+            "Precision": round(
+                precision, 4
+            ),
+
+            "Recall": round(
+                recall, 4
+            ),
+
+            "F1-Score": round(
+                f1, 4
+            )
         })
 
         if f1 > best_f1:
@@ -598,26 +711,37 @@ def evaluate_models():
 
     # Save best model
 
-    joblib.dump(best_model, MODEL_PATH)
+    joblib.dump(
+        best_model,
+        MODEL_PATH
+    )
 
     with open(INFO_PATH, "w") as file:
 
         json.dump({
+
             "best_model": best_name,
+
             "best_f1_score": float(best_f1),
+
             "features": FEATURES,
+
             "classes": CLASSES,
+
             "thresholds": {
                 "Low": "Below 60",
                 "Medium": "60 to below 80",
                 "High": "80 to 100"
             }
+
         }, file, indent=4)
 
     results_df = pd.DataFrame(results)
 
+    # Save comparison results
+
     results_df.to_csv(
-        os.path.join(RESULT_DIR, "model_comparison.csv"),
+        COMPARISON_PATH,
         index=False
     )
 
@@ -629,21 +753,24 @@ def evaluate_models():
         data=results_df,
         x="Algorithm",
         y="F1-Score",
-        hue="Algorithm",
-        legend=False,
-        palette="Blues_d",
+        color="#3B82F6",
         ax=ax1
     )
 
-    ax1.set_title("Machine Learning Model Comparison")
+    ax1.set_title(
+        "Machine Learning Model Comparison"
+    )
+
     ax1.set_ylim(0, 1)
+
     ax1.set_ylabel("Macro F1-Score")
+
     ax1.set_xlabel("Algorithms")
 
     fig1.tight_layout()
 
     fig1.savefig(
-        os.path.join(RESULT_DIR, "model_comparison.png"),
+        GRAPH_PATH,
         dpi=300
     )
 
@@ -670,14 +797,18 @@ def evaluate_models():
         ax=ax2
     )
 
-    ax2.set_title(f"Confusion Matrix - {best_name}")
+    ax2.set_title(
+        f"Confusion Matrix - {best_name}"
+    )
+
     ax2.set_xlabel("Predicted Category")
+
     ax2.set_ylabel("Actual Category")
 
     fig2.tight_layout()
 
     fig2.savefig(
-        os.path.join(RESULT_DIR, "confusion_matrix.png"),
+        CM_PATH,
         dpi=300
     )
 
@@ -686,10 +817,13 @@ def evaluate_models():
     test_results = X_test.copy()
 
     test_results["Actual_Category"] = y_test
-    test_results["Predicted_Category"] = best_predictions
+
+    test_results["Predicted_Category"] = (
+        best_predictions
+    )
 
     test_results.to_csv(
-        os.path.join(RESULT_DIR, "test_predictions.csv"),
+        PREDICTIONS_PATH,
         index=False
     )
 
@@ -704,7 +838,7 @@ def evaluate_models():
 
 
 # =====================================================
-# 10. STUDENT PREDICTION
+# 11. STUDENT PERFORMANCE PREDICTION
 # =====================================================
 
 def predict_performance(
@@ -722,32 +856,51 @@ def predict_performance(
         )
 
     if not 50 <= previous_scores <= 100:
-        raise ValueError("Previous scores must be 50-100.")
+        raise ValueError(
+            "Previous scores must be 50-100."
+        )
 
     if not 60 <= attendance <= 100:
-        raise ValueError("Attendance must be 60-100.")
+        raise ValueError(
+            "Attendance must be 60-100."
+        )
 
     if not 1 <= hours_studied <= 44:
-        raise ValueError("Study hours must be 1-44.")
+        raise ValueError(
+            "Study hours must be 1-44."
+        )
 
     if not 0 <= tutoring_sessions <= 8:
-        raise ValueError("Tutoring sessions must be 0-8.")
+        raise ValueError(
+            "Tutoring sessions must be 0-8."
+        )
 
     if not 4 <= sleep_hours <= 10:
-        raise ValueError("Sleep hours must be 4-10.")
+        raise ValueError(
+            "Sleep hours must be 4-10."
+        )
 
     if motivation_level not in CLASSES:
-        raise ValueError("Select a valid motivation level.")
+        raise ValueError(
+            "Select a valid motivation level."
+        )
 
     model = joblib.load(MODEL_PATH)
 
     student = pd.DataFrame([{
+
         "Previous_Scores": previous_scores,
+
         "Attendance": attendance,
+
         "Hours_Studied": hours_studied,
+
         "Tutoring_Sessions": tutoring_sessions,
+
         "Sleep_Hours": sleep_hours,
+
         "Motivation_Level": motivation_level
+
     }])
 
     prediction = model.predict(student)[0]
@@ -755,20 +908,25 @@ def predict_performance(
     probabilities = model.predict_proba(student)[0]
 
     probability_result = {
+
         category: float(probability)
+
         for category, probability in zip(
             model.classes_,
             probabilities
         )
+
     }
 
-    confidence = probability_result[prediction] * 100
+    confidence = (
+        probability_result[prediction] * 100
+    )
 
     return prediction, probability_result, confidence
 
 
 # =====================================================
-# 11. HEADER
+# 12. MAIN HEADER
 # =====================================================
 
 st.markdown("""
@@ -789,10 +947,11 @@ st.markdown("""
 
 
 # =====================================================
-# 12. SIDEBAR NAVIGATION
+# 13. SIDEBAR NAVIGATION
 # =====================================================
 
 st.sidebar.title("🎓 EduPredict AI")
+
 st.sidebar.markdown("---")
 
 page = st.sidebar.radio(
@@ -807,11 +966,14 @@ page = st.sidebar.radio(
 )
 
 st.sidebar.markdown("---")
-st.sidebar.caption("Intelligent Student Performance Prediction System")
+
+st.sidebar.caption(
+    "Intelligent Student Performance Prediction System"
+)
 
 
 # =====================================================
-# 13. DASHBOARD
+# 14. DASHBOARD
 # =====================================================
 
 if page == "Dashboard":
@@ -819,39 +981,68 @@ if page == "Dashboard":
     st.title("Dashboard Overview")
 
     try:
+
         df = load_dataset()
 
         total_records = len(df)
+
         total_columns = len(df.columns)
 
     except Exception as e:
+
         total_records = 0
+
         total_columns = 0
+
         st.error(str(e))
 
     col1, col2, col3, col4 = st.columns(4)
 
     with col1:
+
         st.markdown(
-            f'<div class="stat-card"><h4>TOTAL RECORDS</h4><h2>{total_records:,}</h2></div>',
+            f"""
+            <div class="stat-card">
+                <h4>TOTAL RECORDS</h4>
+                <h2>{total_records:,}</h2>
+            </div>
+            """,
             unsafe_allow_html=True
         )
 
     with col2:
+
         st.markdown(
-            '<div class="stat-card"><h4>ML ALGORITHMS</h4><h2>03 Models</h2></div>',
+            """
+            <div class="stat-card">
+                <h4>ML ALGORITHMS</h4>
+                <h2>03 Models</h2>
+            </div>
+            """,
             unsafe_allow_html=True
         )
 
     with col3:
+
         st.markdown(
-            '<div class="stat-card"><h4>INPUT FEATURES</h4><h2>06 Features</h2></div>',
+            """
+            <div class="stat-card">
+                <h4>INPUT FEATURES</h4>
+                <h2>06 Features</h2>
+            </div>
+            """,
             unsafe_allow_html=True
         )
 
     with col4:
+
         st.markdown(
-            '<div class="stat-card"><h4>OUTPUT CLASSES</h4><h2>03 Classes</h2></div>',
+            """
+            <div class="stat-card">
+                <h4>OUTPUT CLASSES</h4>
+                <h2>03 Classes</h2>
+            </div>
+            """,
             unsafe_allow_html=True
         )
 
@@ -869,9 +1060,37 @@ if page == "Dashboard":
         "manage the dataset and evaluate machine learning models."
     )
 
+    st.subheader("System Features")
+
+    feature1, feature2, feature3 = st.columns(3)
+
+    with feature1:
+
+        st.markdown("### 📊 Dashboard")
+
+        st.write(
+            "View dataset statistics and project information."
+        )
+
+    with feature2:
+
+        st.markdown("### 🎯 Prediction")
+
+        st.write(
+            "Predict student performance using machine learning."
+        )
+
+    with feature3:
+
+        st.markdown("### 📈 Analytics")
+
+        st.write(
+            "Compare algorithms and visualize evaluation results."
+        )
+
 
 # =====================================================
-# 14. PREDICTION PAGE
+# 15. PREDICTION PAGE
 # =====================================================
 
 elif page == "Prediction":
@@ -931,7 +1150,11 @@ elif page == "Prediction":
 
         try:
 
-            prediction, probabilities, confidence = predict_performance(
+            (
+                prediction,
+                probabilities,
+                confidence
+            ) = predict_performance(
                 previous_scores,
                 attendance,
                 hours_studied,
@@ -945,23 +1168,34 @@ elif page == "Prediction":
             st.subheader("Prediction Results")
 
             if prediction == "High":
-                st.success(f"Predicted Category: {prediction}")
+
+                st.success(
+                    f"Predicted Category: {prediction}"
+                )
 
             elif prediction == "Medium":
-                st.warning(f"Predicted Category: {prediction}")
+
+                st.warning(
+                    f"Predicted Category: {prediction}"
+                )
 
             else:
-                st.error(f"Predicted Category: {prediction}")
+
+                st.error(
+                    f"Predicted Category: {prediction}"
+                )
 
             col1, col2 = st.columns(2)
 
             with col1:
+
                 st.metric(
                     "Model Confidence",
                     f"{confidence:.2f}%"
                 )
 
             with col2:
+
                 st.metric(
                     "Predicted Category",
                     prediction
@@ -970,8 +1204,13 @@ elif page == "Prediction":
             st.subheader("Class Probabilities")
 
             probability_df = pd.DataFrame({
+
                 "Category": list(probabilities.keys()),
-                "Probability": list(probabilities.values())
+
+                "Probability": list(
+                    probabilities.values()
+                )
+
             })
 
             st.bar_chart(
@@ -980,27 +1219,38 @@ elif page == "Prediction":
 
             st.subheader("Student Information")
 
-            st.dataframe(pd.DataFrame([{
-                "Previous Scores": previous_scores,
-                "Attendance": attendance,
-                "Study Hours": hours_studied,
-                "Tutoring Sessions": tutoring_sessions,
-                "Sleep Hours": sleep_hours,
-                "Motivation": motivation_level
-            }]), use_container_width=True)
+            st.dataframe(
+                pd.DataFrame([{
+
+                    "Previous Scores": previous_scores,
+
+                    "Attendance": attendance,
+
+                    "Study Hours": hours_studied,
+
+                    "Tutoring Sessions": tutoring_sessions,
+
+                    "Sleep Hours": sleep_hours,
+
+                    "Motivation": motivation_level
+
+                }]),
+                use_container_width=True
+            )
 
             st.info(
-                "This prediction is an estimate based on the available "
-                "dataset. It should support teacher judgement, not "
-                "replace it."
+                "This prediction is an estimate based on the "
+                "available dataset. It should support teacher "
+                "judgement, not replace it."
             )
 
         except Exception as e:
+
             st.error(str(e))
 
 
 # =====================================================
-# 15. DATASET MANAGEMENT PAGE
+# 16. DATASET MANAGEMENT PAGE
 # =====================================================
 
 elif page == "Dataset Management":
@@ -1015,8 +1265,15 @@ elif page == "Dataset Management":
 
         col1, col2 = st.columns(2)
 
-        col1.metric("Total Records", records)
-        col2.metric("Total Columns", columns)
+        col1.metric(
+            "Total Records",
+            records
+        )
+
+        col2.metric(
+            "Total Columns",
+            columns
+        )
 
         st.subheader("Student Dataset")
 
@@ -1028,14 +1285,20 @@ elif page == "Dataset Management":
 
         st.download_button(
             "Download Dataset CSV",
-            data=df.to_csv(index=False).encode("utf-8"),
+
+            data=df.to_csv(
+                index=False
+            ).encode("utf-8"),
+
             file_name="student_performance.csv",
+
             mime="text/csv"
         )
 
     except Exception as e:
 
         st.error(str(e))
+
         st.stop()
 
     st.markdown("---")
@@ -1112,11 +1375,22 @@ elif page == "Dataset Management":
                 add_exam_score
             )
 
-            st.success("Student record added successfully!")
+            st.success(
+                "Student record added successfully!"
+            )
 
-            st.metric("Updated Total Records", len(updated_df))
+            st.metric(
+                "Updated Total Records",
+                len(updated_df)
+            )
+
+            st.info(
+                "The previous trained model has been invalidated. "
+                "Please train the models again."
+            )
 
         except Exception as e:
+
             st.error(str(e))
 
     st.markdown("---")
@@ -1124,7 +1398,8 @@ elif page == "Dataset Management":
     st.subheader("Remove Student Records")
 
     st.write(
-        "Enter Record IDs separated by commas. Example: 2, 5, 8"
+        "Enter Record IDs separated by commas. "
+        "Example: 2, 5, 8"
     )
 
     with st.form("remove_record_form"):
@@ -1150,17 +1425,23 @@ elif page == "Dataset Management":
                 f"Remaining records: {len(updated_df)}"
             )
 
+            st.info(
+                "The previous trained model has been invalidated. "
+                "Train models again before making predictions."
+            )
+
             st.dataframe(
                 display_dataset(updated_df),
                 use_container_width=True
             )
 
         except Exception as e:
+
             st.error(str(e))
 
 
 # =====================================================
-# 16. MODEL ANALYTICS PAGE
+# 17. MODEL ANALYTICS PAGE
 # =====================================================
 
 elif page == "Model Analytics":
@@ -1199,17 +1480,28 @@ elif page == "Model Analytics":
                 ) = evaluate_models()
 
                 st.session_state["results_df"] = results_df
-                st.session_state["fig1"] = fig1
-                st.session_state["fig2"] = fig2
-                st.session_state["best_name"] = best_name
-                st.session_state["best_f1"] = best_f1
-                st.session_state["usable_records"] = usable_records
 
-            st.success("Training completed successfully!")
+                st.session_state["fig1"] = fig1
+
+                st.session_state["fig2"] = fig2
+
+                st.session_state["best_name"] = best_name
+
+                st.session_state["best_f1"] = best_f1
+
+                st.session_state["usable_records"] = (
+                    usable_records
+                )
+
+            st.success(
+                "Training completed successfully!"
+            )
 
         except Exception as e:
 
-            st.error(f"Training failed: {str(e)}")
+            st.error(
+                f"Training failed: {str(e)}"
+            )
 
     if "results_df" in st.session_state:
 
@@ -1259,12 +1551,33 @@ elif page == "Model Analytics":
 
         st.download_button(
             "Download Model Comparison CSV",
+
             data=st.session_state["results_df"].to_csv(
                 index=False
             ).encode("utf-8"),
+
             file_name="model_comparison.csv",
+
             mime="text/csv"
         )
+
+        # Download test predictions
+
+        if os.path.exists(PREDICTIONS_PATH):
+
+            with open(
+                PREDICTIONS_PATH, "rb"
+            ) as file:
+
+                st.download_button(
+                    "Download Test Predictions CSV",
+
+                    data=file,
+
+                    file_name="test_predictions.csv",
+
+                    mime="text/csv"
+                )
 
     else:
 
@@ -1274,7 +1587,7 @@ elif page == "Model Analytics":
 
 
 # =====================================================
-# 17. ABOUT PROJECT PAGE
+# 18. ABOUT PROJECT PAGE
 # =====================================================
 
 elif page == "About Project":
@@ -1308,18 +1621,30 @@ elif page == "About Project":
     - Medium
     - High
 
+    ### Performance Classification
+
+    - Low: Exam score below 60
+    - Medium: Exam score from 60 to below 80
+    - High: Exam score from 80 to 100
+
     ### Evaluation Metrics
 
     - Accuracy
     - Precision
     - Recall
-    - F1-Score
+    - Macro F1-Score
     - Confusion Matrix
 
-    ### Technologies
+    ### Technologies Used
 
-    Python, Streamlit, Pandas, NumPy, Scikit-learn,
-    Matplotlib, Seaborn and Joblib.
+    - Python
+    - Streamlit
+    - Pandas
+    - NumPy
+    - Scikit-learn
+    - Matplotlib
+    - Seaborn
+    - Joblib
 
     ### Important Notice
 
@@ -1329,14 +1654,18 @@ elif page == "About Project":
 
 
 # =====================================================
-# 18. FOOTER
+# 19. FOOTER
 # =====================================================
 
 st.markdown("---")
 
 st.markdown(
-    "<center><b>EduPredict AI</b><br>"
-    "Intelligent Student Performance Prediction System<br>"
-    "Machine Learning Project</center>",
+    """
+    <center>
+        <b>EduPredict AI</b><br>
+        Intelligent Student Performance Prediction System<br>
+        Machine Learning Project
+    </center>
+    """,
     unsafe_allow_html=True
 )
